@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="emerald">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🥗 Nährwert-Kompass – Protein · Kohlenhydrate · Fett</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --accent: #10b981; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0fdf4; }
+        .hero-gradient { background: linear-gradient(135deg, #064e3b 0%, #10b981 50%, #34d399 100%); }
+        .card-glow:hover { box-shadow: 0 0 25px rgba(16,185,129,0.25); transform: translateY(-2px); transition: all 0.3s; }
+        .search-box { backdrop-filter: blur(12px); background: rgba(255,255,255,0.9); }
+        table th { position: sticky; top: 0; z-index: 10; }
+        .highlight { background-color: #fef08a !important; font-weight: 600; }
+        .category-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; }
+        .protein-high { background: #dcfce7; color: #166534; }
+        .carb-slow { background: #dbeafe; color: #1e40af; }
+        .carb-fast { background: #fef3c7; color: #92400e; }
+        .fat-good { background: #fce7f3; color: #9d174d; }
+        @media (max-width: 768px) {
+            .table-container { font-size: 0.85rem; }
+            .hide-mobile { display: none; }
+        }
+        .tab-active-custom { background: #10b981 !important; color: white !important; font-weight: 700; }
+        .macro-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+        .pill-p { background: #dcfce7; color: #166534; }
+        .pill-c { background: #dbeafe; color: #1e40af; }
+        .pill-f { background: #fef3c7; color: #92400e; }
+        .pill-cal { background: #f3e8ff; color: #6b21a8; }
+        tr:hover td { background: #ecfdf5 !important; }
+        .sort-btn { cursor: pointer; user-select: none; }
+        .sort-btn:hover { color: #10b981; }
+        .sort-arrow { font-size: 0.7rem; margin-left: 2px; }
+        .quick-calc { background: linear-gradient(135deg, #f0fdf4, #ecfdf5); }
+        #scrollTopBtn { position: fixed; bottom: 24px; right: 24px; z-index: 999; display: none; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+<!-- Scroll to Top Button -->
+<button id="scrollTopBtn" class="btn btn-circle btn-lg shadow-xl bg-emerald-600 hover:bg-emerald-700 text-white border-0" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<!-- HERO -->
+<div class="hero-gradient text-white py-10 px-4 text-center shadow-lg">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-4xl md:text-5xl font-extrabold mb-2">🥗 Nährwert-Kompass</h1>
+        <p class="text-lg md:text-xl opacity-90 mb-1">Protein · Kohlenhydrate · Fett – auf einen Blick</p>
+        <p class="text-sm opacity-75">Alle Werte pro 100 g (sofern nicht anders angegeben) · Anti-Bauchfett-Formel Edition</p>
+    </div>
+</div>
+
+<!-- STICKY SEARCH & QUICK CALC -->
+<div class="sticky top-0 z-50 search-box shadow-md border-b border-emerald-100">
+    <div class="max-w-7xl mx-auto px-4 py-3">
+        <div class="flex flex-col md:flex-row gap-3 items-center">
+            <!-- Search -->
+            <div class="flex-1 w-full">
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xl">🔍</span>
+                    <input id="globalSearch" type="text" placeholder="Lebensmittel suchen… z.B. Poulet, Lachs, Brokkoli, Whey…"
+                        class="input input-bordered input-success w-full pl-10 text-lg" oninput="filterAll()">
+                </div>
+            </div>
+            <!-- Quick Calculator -->
+            <div class="flex items-center gap-2">
+                <input id="calcGrams" type="number" value="100" min="1" max="9999"
+                    class="input input-bordered input-sm w-24 text-center" oninput="filterAll()" title="Gramm-Menge anpassen">
+                <span class="text-sm font-semibold text-emerald-700">g</span>
+                <div class="tooltip" data-tip="Ändere die Gramm-Menge, um die Nährwerte automatisch umzurechnen">
+                    <button class="btn btn-ghost btn-sm btn-circle">ℹ️</button>
+                </div>
+            </div>
+        </div>
+        <!-- Active Filters -->
+        <div class="flex flex-wrap gap-2 mt-2" id="filterBadges">
+            <button class="btn btn-xs btn-outline btn-success filter-btn active" data-filter="all" onclick="setFilter('all')">🍽️ Alle</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="protein-animal" onclick="setFilter('protein-animal')">🥩 Tier. Protein</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="protein-plant" onclick="setFilter('protein-plant')">🌱 Pfl. Protein</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="protein-supp" onclick="setFilter('protein-supp')">🥤 Supplements</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="carb-fast" onclick="setFilter('carb-fast')">⚡ Schnelle KH</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="carb-slow" onclick="setFilter('carb-slow')">🐢 Langsame KH</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="carb-slow-fruit" onclick="setFilter('carb-slow-fruit')">🍑 Früchte</button>
+            <button class="btn btn-xs btn-outline filter-btn" data-filter="fat" onclick="setFilter('fat')">🥑 Fette & Öle</button>
+        </div>
+    </div>
+</div>
+
+<!-- SUMMARY CARDS -->
+<div class="max-w-7xl mx-auto px-4 mt-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div class="stat bg-white rounded-xl shadow p-4 card-glow">
+            <div class="stat-title text-xs">Lebensmittel gesamt</div>
+            <div class="stat-value text-emerald-600 text-2xl" id="totalCount">–</div>
+        </div>
+        <div class="stat bg-white rounded-xl shadow p-4 card-glow">
+            <div class="stat-title text-xs">🥩 Proteinquellen</div>
+            <div class="stat-value text-green-600 text-2xl" id="proteinCount">–</div>
+        </div>
+        <div class="stat bg-white rounded-xl shadow p-4 card-glow">
+            <div class="stat-title text-xs">🌾 Kohlenhydrate</div>
+            <div class="stat-value text-blue-600 text-2xl" id="carbCount">–</div>
+        </div>
+        <div class="stat bg-white rounded-xl shadow p-4 card-glow">
+            <div class="stat-title text-xs">🥑 Fette</div>
+            <div class="stat-value text-amber-600 text-2xl" id="fatCount">–</div>
+        </div>
+    </div>
+</div>
+
+<!-- MAIN TABLE -->
+<div class="max-w-7xl mx-auto px-4 pb-20 table-container">
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="table table-sm w-full" id="mainTable">
+                <thead>
+                    <tr class="bg-emerald-700 text-white text-xs uppercase">
+                        <th class="sort-btn" onclick="sortTable(0)">Lebensmittel <span class="sort-arrow">⇅</span></th>
+                        <th class="sort-btn" onclick="sortTable(1)">Kategorie <span class="sort-arrow">⇅</span></th>
+                        <th class="sort-btn text-right" onclick="sortTable(2)">Protein (g) <span class="sort-arrow">⇅</span></th>
+                        <th class="sort-btn text-right" onclick="sortTable(3)">Kohlenh. (g) <span class="sort-arrow">⇅</span></th>
+                        <th class="sort-btn text-right" onclick="sortTable(4)">Fett (g) <span class="sort-arrow">⇅</span></th>
+                        <th class="sort-btn text-right" onclick="sortTable(5)">Ballaststoffe (g) <span class="sort-arrow">⇅</span></th>
+                        <th class="sort-btn text-right" onclick="sortTable(6)">kcal <span class="sort-arrow">⇅</span></th>
+                        <th class="hide-mobile">Saison 🇨🇭</th>
+                        <th class="hide-mobile">1 Stück</th>
+                        <th class="hide-mobile">Hinweis</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <p class="text-center text-xs text-gray-400 mt-4">
+        Angaben pro 100 g (Rohgewicht, sofern nicht anders angegeben). Werte sind Durchschnittswerte und können je nach Marke/Zubereitung variieren.<br>
+        Quellen: Schweizer Nährwertdatenbank, USDA FoodData Central, Herstellerangaben. Stand: März 2026.<br>
+        🇨🇭 Saison: Schweizer Anbausaison · ❄ = Lagerware über Winter verfügbar · 🏠 = Indoor-Anbau ganzjährig · «1 Stück» = essbarer Anteil (ohne Schale/Kern/Strunk)
+    </p>
+</div>
+
+<!-- DAILY TRACKER PANEL -->
+<div class="max-w-7xl mx-auto px-4 pb-10">
+    <div class="collapse collapse-arrow bg-white shadow-lg rounded-2xl">
+        <input type="checkbox" />
+        <div class="collapse-title text-lg font-bold text-emerald-700">📊 Tagesrechner – Was habe ich heute gegessen?</div>
+        <div class="collapse-content">
+            <div id="tracker" class="space-y-2"></div>
+            <button class="btn btn-sm btn-success mt-3" onclick="addTrackerRow()">+ Lebensmittel hinzufügen</button>
+            <button class="btn btn-sm btn-outline btn-error mt-3" onclick="clearTracker()">🗑️ Zurücksetzen</button>
+            <div class="divider"></div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="stat bg-green-50 rounded-lg p-3"><div class="stat-title text-xs">Protein</div><div class="stat-value text-lg text-green-700" id="trackerP">0 g</div></div>
+                <div class="stat bg-blue-50 rounded-lg p-3"><div class="stat-title text-xs">Kohlenhydrate</div><div class="stat-value text-lg text-blue-700" id="trackerC">0 g</div></div>
+                <div class="stat bg-amber-50 rounded-lg p-3"><div class="stat-title text-xs">Fett</div><div class="stat-value text-lg text-amber-700" id="trackerF">0 g</div></div>
+                <div class="stat bg-purple-50 rounded-lg p-3"><div class="stat-title text-xs">Kalorien</div><div class="stat-value text-lg text-purple-700" id="trackerK">0 kcal</div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MACRO GOAL PLANNER -->
+<div class="max-w-7xl mx-auto px-4 pb-10">
+    <div class="collapse collapse-arrow bg-white shadow-lg rounded-2xl border-2 border-emerald-200">
+        <input type="checkbox" />
+        <div class="collapse-title text-lg font-bold text-emerald-700">🎯 Makro-Zielplaner – «Ich will heute X g Protein/KH/Fett erreichen»</div>
+        <div class="collapse-content">
+            <p class="text-sm text-gray-500 mb-4">Gib dein Tagesziel ein und erhalte sofort konkrete Lebensmittel-Vorschläge mit exakten Mengenangaben.</p>
+
+            <!-- Input Row -->
+            <div class="flex flex-wrap gap-3 items-end mb-2">
+                <div>
+                    <label class="label label-text text-xs font-semibold">Makronährstoff</label>
+                    <select id="goalMacro" class="select select-bordered select-sm w-48">
+                        <option value="protein">🥩 Protein</option>
+                        <option value="carbs">🌾 Kohlenhydrate</option>
+                        <option value="fat">🥑 Fett</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="label label-text text-xs font-semibold">Ziel (Gramm)</label>
+                    <input id="goalGrams" type="number" value="120" min="1" max="999" class="input input-bordered input-sm w-28 text-center">
+                </div>
+                <div>
+                    <label class="label label-text text-xs font-semibold">Verteilung</label>
+                    <select id="goalMode" class="select select-bordered select-sm w-52">
+                        <option value="balanced">⚖️ Ausgewogen (Mix)</option>
+                        <option value="fewest">🏆 Wenigste Lebensmittel</option>
+                        <option value="variety">🌈 Maximale Vielfalt</option>
+                        <option value="lowcal">🔥 Kalorienärmste Option</option>
+                        <option value="animal">🥩 Nur tierische Quellen</option>
+                        <option value="plant">🌱 Nur pflanzliche Quellen</option>
+                    </select>
+                </div>
+                <button class="btn btn-sm btn-success" onclick="generateGoalPlan()">🎯 Vorschläge generieren</button>
+            </div>
+
+            <!-- Meal distribution -->
+            <div class="flex flex-wrap gap-3 items-center mb-4">
+                <label class="label label-text text-xs font-semibold">Auf Mahlzeiten verteilen:</label>
+                <div class="btn-group">
+                    <button class="btn btn-xs meal-btn btn-outline" data-meals="1" onclick="setMeals(1)">1</button>
+                    <button class="btn btn-xs meal-btn btn-outline" data-meals="2" onclick="setMeals(2)">2</button>
+                    <button class="btn btn-xs meal-btn btn-success" data-meals="3" onclick="setMeals(3)">3</button>
+                    <button class="btn btn-xs meal-btn btn-outline" data-meals="4" onclick="setMeals(4)">4</button>
+                    <button class="btn btn-xs meal-btn btn-outline" data-meals="5" onclick="setMeals(5)">5</button>
+                </div>
+                <span class="text-xs text-gray-400" id="mealsLabel">3 Mahlzeiten</span>
+            </div>
+
+            <!-- Results -->
+            <div id="goalResults" class="space-y-4"></div>
+        </div>
+    </div>
+</div>
+
+<footer class="text-center py-6 text-xs text-gray-400">
+    Nährwert-Kompass · Anti-Bauchfett-Formel Edition · Erstellt März 2026
+</footer>
+
+<script>
+const DB = [
+["Pouletbrust / Hähnchenbrust (ohne Haut)", "🥩 Tier. Protein", "protein-animal", 31.0, 0, 3.6, 0, 165, "⭐ Top-Proteinquelle, sehr mager"],
+["Pouletschenkel (ohne Haut)", "🥩 Tier. Protein", "protein-animal", 26.0, 0, 5.7, 0, 161, "Etwas mehr Fett als Brust"],
+["Truthahn-/Putenbrust", "🥩 Tier. Protein", "protein-animal", 29.0, 0, 1.0, 0, 135, "Sehr mager, ideal für Aufschnitt"],
+["Rindfleisch mager (Filet)", "🥩 Tier. Protein", "protein-animal", 26.0, 0, 6.0, 0, 164, "Reich an Eisen & B12"],
+["Rindfleisch (Entrecôte)", "🥩 Tier. Protein", "protein-animal", 24.0, 0, 15.0, 0, 234, "Mehr Fett, intensiver Geschmack"],
+["Rindshackfleisch (5% Fett)", "🥩 Tier. Protein", "protein-animal", 21.0, 0, 5.0, 0, 137, "Magere Variante wählen"],
+["Schweinefleisch mager (Filet)", "🥩 Tier. Protein", "protein-animal", 27.0, 0, 3.5, 0, 143, "Schweinefilet ist überraschend mager"],
+["Kalbfleisch (Schnitzel)", "🥩 Tier. Protein", "protein-animal", 24.0, 0, 3.0, 0, 127, "Sehr zartes, mageres Fleisch"],
+["Lammfleisch mager", "🥩 Tier. Protein", "protein-animal", 25.0, 0, 8.0, 0, 178, "Reich an Zink"],
+["Wild / Hirsch", "🥩 Tier. Protein", "protein-animal", 30.0, 0, 2.4, 0, 150, "Extrem mager, Omega-3"],
+["Kaninchen", "🥩 Tier. Protein", "protein-animal", 29.0, 0, 3.5, 0, 156, "Sehr mager, hochwertiges Protein"],
+["Lachs (frisch)", "🐟 Fisch", "protein-animal", 20.0, 0, 13.0, 0, 208, "⭐ Top Omega-3-Quelle"],
+["Lachs (geräuchert)", "🐟 Fisch", "protein-animal", 22.0, 0, 8.0, 0, 164, "Achtung: hoher Salzgehalt"],
+["Thunfisch (frisch)", "🐟 Fisch", "protein-animal", 30.0, 0, 1.0, 0, 130, "Extrem proteinreich"],
+["Thunfisch (Dose, im Wasser)", "🐟 Fisch", "protein-animal", 26.0, 0, 1.0, 0, 116, "Praktisch, günstig"],
+["Kabeljau / Dorsch", "🐟 Fisch", "protein-animal", 18.0, 0, 0.7, 0, 82, "Sehr mager, mild"],
+["Pangasius", "🐟 Fisch", "protein-animal", 15.0, 0, 3.0, 0, 90, "Günstiger, milder Fisch"],
+["Forelle", "🐟 Fisch", "protein-animal", 20.0, 0, 3.5, 0, 119, "Gute Omega-3, regional"],
+["Dorade / Goldbrasse", "🐟 Fisch", "protein-animal", 19.0, 0, 6.5, 0, 138, "Mediterraner Klassiker"],
+["Seelachs / Köhler", "🐟 Fisch", "protein-animal", 18.0, 0, 0.9, 0, 81, "Sehr mager"],
+["Garnelen / Crevetten", "🐟 Fisch", "protein-animal", 24.0, 0, 0.3, 0, 99, "⭐ Extrem mager, proteinreich"],
+["Tintenfisch / Calamari", "🐟 Fisch", "protein-animal", 18.0, 1.8, 1.4, 0, 92, "Mager, vielseitig"],
+["Sardinen (Dose, in Öl, abgetropft)", "🐟 Fisch", "protein-animal", 25.0, 0, 11.0, 0, 208, "Omega-3, Kalzium durch Gräten"],
+["Makrele (frisch)", "🐟 Fisch", "protein-animal", 19.0, 0, 14.0, 0, 205, "Sehr reich an Omega-3"],
+["Hering", "🐟 Fisch", "protein-animal", 18.0, 0, 9.0, 0, 158, "Omega-3-Bombe"],
+["Ei (Vollei)", "🥚 Eier", "protein-animal", 13.0, 1.1, 11.0, 0, 155, "⭐ ca. 7 g Protein pro Ei (60 g)"],
+["Eiweiss / Eiklar", "🥚 Eier", "protein-animal", 11.0, 0.7, 0.2, 0, 52, "Nahezu reines Protein, 0 Fett"],
+["Eigelb", "🥚 Eier", "protein-animal", 16.0, 0.6, 31.0, 0, 353, "Vit. D, Cholin – gesunde Fette"],
+["Magerquark / Skyr", "🥛 Milchprodukt", "protein-animal", 12.0, 4.0, 0.3, 0, 66, "⭐ Top für Protein-Shakes"],
+["Griechischer Joghurt (2%)", "🥛 Milchprodukt", "protein-animal", 9.0, 3.5, 2.0, 0, 73, "Cremig, proteinreich"],
+["Hüttenkäse / Cottage Cheese", "🥛 Milchprodukt", "protein-animal", 11.0, 3.4, 4.3, 0, 98, "Langsames Casein-Protein"],
+["Harzer Käse / Handkäse", "🥛 Milchprodukt", "protein-animal", 30.0, 0, 0.5, 0, 130, "Extremes P/F-Verhältnis!"],
+["Mozzarella", "🥛 Milchprodukt", "protein-animal", 22.0, 2.2, 17.0, 0, 254, "Halbfettvariante wählen"],
+["Parmesan", "🥛 Milchprodukt", "protein-animal", 35.0, 0, 26.0, 0, 392, "Sehr proteinreich, aber fett"],
+["Emmentaler", "🥛 Milchprodukt", "protein-animal", 29.0, 0, 30.0, 0, 389, "Kalziumreich"],
+["Milch (1.5%)", "🥛 Milchprodukt", "protein-animal", 3.4, 4.8, 1.5, 0, 47, "Basis-Proteinquelle"],
+["Tofu (fest)", "🌱 Pfl. Protein", "protein-plant", 17.0, 2.0, 9.0, 1.0, 160, "Vielseitig, Sojaprotein"],
+["Tempeh", "🌱 Pfl. Protein", "protein-plant", 20.0, 8.0, 11.0, 5.0, 195, "Fermentiert, sehr proteinreich"],
+["Seitan", "🌱 Pfl. Protein", "protein-plant", 75.0, 4.0, 2.0, 0.5, 370, "Weizengluten, extrem proteinreich"],
+["Edamame (gekocht)", "🌱 Pfl. Protein", "protein-plant", 11.0, 8.0, 5.0, 5.0, 122, "Junger Sojabohne, lecker als Snack"],
+["Rote Linsen (trocken)", "🌱 Pfl. Protein", "protein-plant", 26.0, 50.0, 1.5, 11.0, 330, "Schnell gekocht, vielseitig"],
+["Grüne/Braune Linsen (trocken)", "🌱 Pfl. Protein", "protein-plant", 24.0, 52.0, 1.0, 12.0, 320, "Herzhaft, formstabil"],
+["Kichererbsen (trocken)", "🌱 Pfl. Protein", "protein-plant", 19.0, 44.0, 6.0, 13.0, 364, "Hummus, Curry, Salat"],
+["Kichererbsen (Dose, abgetropft)", "🌱 Pfl. Protein", "protein-plant", 8.5, 18.0, 2.5, 6.0, 139, "Sofort einsatzbereit"],
+["Schwarze Bohnen (trocken)", "🌱 Pfl. Protein", "protein-plant", 22.0, 47.0, 1.4, 16.0, 339, "Reich an Ballaststoffen"],
+["Kidneybohnen (Dose)", "🌱 Pfl. Protein", "protein-plant", 8.0, 18.0, 0.5, 7.0, 110, "Praktisch für Chili"],
+["Weisse Bohnen (trocken)", "🌱 Pfl. Protein", "protein-plant", 21.0, 45.0, 1.2, 15.0, 333, "Cremig, passt zu Eintöpfen"],
+["Erbsen (grün, gefroren)", "🌱 Pfl. Protein", "protein-plant", 5.4, 14.0, 0.4, 5.0, 81, "Schnelle Proteinbeilage"],
+["Sojabohnen (trocken)", "🌱 Pfl. Protein", "protein-plant", 36.0, 30.0, 20.0, 9.0, 446, "Höchster Proteingehalt unter Hülsenfrüchten"],
+["Erdnüsse (geröstet, ungesalzen)", "🌱 Pfl. Protein", "protein-plant", 26.0, 16.0, 49.0, 8.0, 585, "Hoher Fettanteil beachten!"],
+["Mandeln", "🌱 Pfl. Protein", "protein-plant", 21.0, 10.0, 50.0, 11.0, 575, "Gute Fette, aber kalorienreich"],
+["Kürbiskerne", "🌱 Pfl. Protein", "protein-plant", 30.0, 5.0, 49.0, 6.0, 559, "Super Snack, Zink-Quelle"],
+["Sonnenblumenkerne", "🌱 Pfl. Protein", "protein-plant", 21.0, 20.0, 51.0, 9.0, 584, "Vitamin E-reich"],
+["Hanfsamen (geschält)", "🌱 Pfl. Protein", "protein-plant", 33.0, 3.0, 47.0, 4.0, 553, "Omega-3/6, komplett. Aminoprofil"],
+["Chiasamen", "🌱 Pfl. Protein", "protein-plant", 17.0, 42.0, 31.0, 34.0, 486, "Omega-3, enorm viele Ballaststoffe"],
+["Quinoa (trocken)", "🌱 Pfl. Protein", "protein-plant", 14.0, 64.0, 6.0, 7.0, 368, "Komplett. Aminoprofil, pseudo-Getreide"],
+["Amaranth", "🌱 Pfl. Protein", "protein-plant", 14.0, 65.0, 7.0, 7.0, 371, "Glutenfrei, eisenreich"],
+["Buchweizen", "🌱 Pfl. Protein", "protein-plant", 13.0, 72.0, 3.4, 10.0, 343, "Glutenfrei trotz Namen"],
+["Whey Protein Isolat (Pulver)", "🥤 Supplement", "protein-supp", 90.0, 2.0, 1.0, 0, 370, "⭐ Schnellste Aufnahme, nach Training ideal"],
+["Whey Protein Konzentrat (Pulver)", "🥤 Supplement", "protein-supp", 80.0, 6.0, 5.0, 0, 400, "Günstigste Whey-Variante"],
+["Casein Protein (Pulver)", "🥤 Supplement", "protein-supp", 80.0, 4.0, 2.0, 0, 360, "Langsame Freisetzung, ideal abends"],
+["Sponsor Protein Pulver (Schoko)", "🥤 Supplement", "protein-supp", 78.0, 7.0, 4.0, 1.0, 380, "Schweizer Marke, guter Geschmack"],
+["Sponsor Protein Pulver (Vanille)", "🥤 Supplement", "protein-supp", 78.0, 8.0, 3.5, 0.5, 378, "Schweizer Marke"],
+["Sponsor Low Carb Protein Drink", "🥤 Supplement", "protein-supp", 25.0, 2.0, 1.5, 0, 125, "Pro 330ml Flasche ca. 25g Protein"],
+["Mehrkomponenten Protein (Pulver)", "🥤 Supplement", "protein-supp", 82.0, 4.0, 3.0, 0, 380, "Mix aus Whey, Casein, Ei"],
+["Veganes Proteinpulver (Erbse+Reis)", "🥤 Supplement", "protein-supp", 75.0, 8.0, 5.0, 3.0, 380, "Pflanzliche Alternative"],
+["Soja Protein Isolat (Pulver)", "🥤 Supplement", "protein-supp", 88.0, 1.0, 1.0, 0, 365, "Hochwertiges pflanzliches Protein"],
+["Kollagen / Collagen Peptide", "🥤 Supplement", "protein-supp", 90.0, 0, 0, 0, 360, "Gut für Gelenke/Haut, kein vollst. Protein"],
+["Proteinriegel (Durchschnitt)", "🥤 Supplement", "protein-supp", 30.0, 35.0, 12.0, 5.0, 350, "Pro Riegel ~20 g Protein, auf Zucker achten"],
+["EAA Pulver (Aminosäuren)", "🥤 Supplement", "protein-supp", 95.0, 0, 0, 0, 380, "Essentielle Aminosäuren pur"],
+["BCAA Pulver", "🥤 Supplement", "protein-supp", 95.0, 0, 0, 0, 380, "Leucin, Isoleucin, Valin"],
+["Kreatin Monohydrat", "🥤 Supplement", "protein-supp", 0, 0, 0, 0, 0, "Kein Protein, aber Kraft-Supplement"],
+["Spaghetti / Pasta (trocken)", "⚡ Schnelle KH", "carb-fast", 13.0, 71.0, 1.5, 3.0, 350, "Klassiker, Vollkorn bevorzugen"],
+["Vollkorn-Pasta (trocken)", "⚡ Schnelle KH", "carb-fast", 14.0, 65.0, 2.5, 8.0, 340, "Mehr Ballaststoffe als weisse"],
+["Basmatireis (weiss, trocken)", "⚡ Schnelle KH", "carb-fast", 7.0, 78.0, 0.6, 0.4, 350, "Hoher GI, schnelle Energie"],
+["Vollkornreis / Brauner Reis", "⚡ Schnelle KH", "carb-fast", 7.5, 72.0, 2.7, 3.5, 350, "Niedriger GI als weisser Reis"],
+["Jasminreis", "⚡ Schnelle KH", "carb-fast", 7.0, 80.0, 0.5, 0.4, 355, "Aromatisch, hoher GI"],
+["Kartoffeln (roh)", "⚡ Schnelle KH", "carb-fast", 2.0, 17.0, 0.1, 2.0, 77, "Abgekühlt = resistente Stärke!"],
+["Süsskartoffeln", "⚡ Schnelle KH", "carb-fast", 1.6, 20.0, 0.1, 3.0, 86, "Beta-Carotin, mittlerer GI"],
+["Weissbrot", "⚡ Schnelle KH", "carb-fast", 9.0, 49.0, 3.2, 2.7, 265, "Hoher GI, wenig Nährstoffe"],
+["Vollkornbrot", "⚡ Schnelle KH", "carb-fast", 9.0, 41.0, 3.5, 7.0, 240, "Besser: Ballaststoffe, niedr. GI"],
+["Roggenbrot / Pumpernickel", "⚡ Schnelle KH", "carb-fast", 7.0, 38.0, 1.0, 6.0, 200, "Sättigend, niedriger GI"],
+["Haferflocken (Oats)", "⚡ Schnelle KH", "carb-fast", 13.5, 59.0, 7.0, 10.0, 372, "⭐ Ideal morgens, Beta-Glucan"],
+["Couscous (trocken)", "⚡ Schnelle KH", "carb-fast", 13.0, 70.0, 1.0, 3.0, 350, "Schnell zubereitet"],
+["Bulgur (trocken)", "⚡ Schnelle KH", "carb-fast", 12.0, 63.0, 1.3, 13.0, 342, "Mehr Ballaststoffe als Couscous"],
+["Polenta / Maisgrieß", "⚡ Schnelle KH", "carb-fast", 8.0, 73.0, 2.0, 3.0, 362, "Glutenfrei"],
+["Müsli (ohne Zucker)", "⚡ Schnelle KH", "carb-fast", 10.0, 60.0, 8.0, 8.0, 365, "Auf Zuckergehalt achten!"],
+["Cornflakes", "⚡ Schnelle KH", "carb-fast", 7.0, 84.0, 0.9, 3.0, 378, "Sehr hoher GI, wenig Nährwert"],
+["Honig", "⚡ Schnelle KH", "carb-fast", 0.3, 82.0, 0, 0, 310, "Natürl. Zucker, hoher GI"],
+["Banane", "⚡ Schnelle KH", "carb-fast", 1.1, 23.0, 0.3, 2.6, 89, "Schnelle Energie, vor Training"],
+["Apfel", "⚡ Schnelle KH", "carb-fast", 0.3, 14.0, 0.2, 2.4, 52, "Pektin-Ballaststoffe"],
+["Weintrauben", "⚡ Schnelle KH", "carb-fast", 0.7, 18.0, 0.2, 0.9, 67, "Natürl. Zucker, Antioxidantien"],
+["Mango", "⚡ Schnelle KH", "carb-fast", 0.8, 15.0, 0.4, 1.6, 60, "Vitamin C & A"],
+["Ananas", "⚡ Schnelle KH", "carb-fast", 0.5, 13.0, 0.1, 1.4, 50, "Bromelain-Enzyme"],
+["Datteln (getrocknet)", "⚡ Schnelle KH", "carb-fast", 2.5, 75.0, 0.4, 8.0, 282, "Natürl. Energieriegel"],
+["Rosinen", "⚡ Schnelle KH", "carb-fast", 3.1, 79.0, 0.5, 3.7, 299, "Konzentrierter Zucker"],
+["Orangensaft (frisch)", "⚡ Schnelle KH", "carb-fast", 0.7, 10.0, 0.2, 0.2, 45, "Vitamin C, aber Zucker beachten"],
+["Brokkoli", "🐢 Langsame KH", "carb-slow", 2.8, 7.0, 0.4, 2.6, 34, "⭐ Top-Gemüse! Sulforaphan"],
+["Blumenkohl", "🐢 Langsame KH", "carb-slow", 1.9, 5.0, 0.3, 2.0, 25, "Low-Carb Reis-Ersatz möglich"],
+["Spinat (frisch)", "🐢 Langsame KH", "carb-slow", 2.9, 3.6, 0.4, 2.2, 23, "Eisen, Folsäure, Magnesium"],
+["Grünkohl / Federkohl", "🐢 Langsame KH", "carb-slow", 4.3, 9.0, 0.9, 3.6, 49, "Superfood, Vitamin K & C"],
+["Mangold", "🐢 Langsame KH", "carb-slow", 1.8, 3.7, 0.2, 1.6, 19, "Kalium, Magnesium"],
+["Zucchetti / Zucchini", "🐢 Langsame KH", "carb-slow", 1.2, 3.1, 0.3, 1.0, 17, "Zoodles als Pasta-Ersatz!"],
+["Aubergine", "🐢 Langsame KH", "carb-slow", 1.0, 6.0, 0.2, 3.0, 25, "Kaum Kalorien"],
+["Peperoni / Paprika (rot)", "🐢 Langsame KH", "carb-slow", 1.0, 6.0, 0.3, 2.1, 31, "Vitamin C-Bombe!"],
+["Peperoni / Paprika (grün)", "🐢 Langsame KH", "carb-slow", 0.9, 4.6, 0.2, 1.7, 20, "Weniger süss, weniger Zucker"],
+["Tomaten", "🐢 Langsame KH", "carb-slow", 0.9, 3.9, 0.2, 1.2, 18, "Lycopin – Antioxidans"],
+["Gurke", "🐢 Langsame KH", "carb-slow", 0.7, 3.6, 0.1, 0.5, 15, "95% Wasser, super zum Snacken"],
+["Kopfsalat / Eisbergsalat", "🐢 Langsame KH", "carb-slow", 0.9, 3.0, 0.1, 1.2, 14, "Kaum Kalorien"],
+["Rucola", "🐢 Langsame KH", "carb-slow", 2.6, 3.7, 0.7, 1.6, 25, "Würzig, Kalzium"],
+["Feldsalat / Nüsslisalat", "🐢 Langsame KH", "carb-slow", 1.8, 2.0, 0.4, 1.5, 21, "Omega-3 für Salat!"],
+["Spargel (grün/weiss)", "🐢 Langsame KH", "carb-slow", 2.2, 3.9, 0.1, 2.1, 20, "Entwässernd, Folsäure"],
+["Grüne Bohnen", "🐢 Langsame KH", "carb-slow", 1.8, 7.0, 0.1, 3.4, 31, "Sättigend, Ballaststoffe"],
+["Rosenkohl", "🐢 Langsame KH", "carb-slow", 3.4, 9.0, 0.3, 3.8, 43, "Proteinreich für Gemüse!"],
+["Fenchel", "🐢 Langsame KH", "carb-slow", 1.2, 7.3, 0.2, 3.1, 31, "Verdauungsfördernd"],
+["Sellerie (Stange)", "🐢 Langsame KH", "carb-slow", 0.7, 3.0, 0.2, 1.6, 14, "Fast Null Kalorien"],
+["Karotten / Rüebli", "🐢 Langsame KH", "carb-slow", 0.9, 10.0, 0.2, 2.8, 41, "Beta-Carotin"],
+["Randen / Rote Bete", "🐢 Langsame KH", "carb-slow", 1.6, 10.0, 0.2, 2.8, 43, "Nitrate → Durchblutung"],
+["Zwiebeln", "🐢 Langsame KH", "carb-slow", 1.1, 9.3, 0.1, 1.7, 40, "Präbiotisch"],
+["Knoblauch", "🐢 Langsame KH", "carb-slow", 6.4, 33.0, 0.5, 2.1, 149, "Allicin, immunstärkend"],
+["Pilze / Champignons", "🐢 Langsame KH", "carb-slow", 3.1, 3.3, 0.3, 1.0, 22, "Vitamin D (besonnt), sehr kalorienarm"],
+["Shiitake Pilze", "🐢 Langsame KH", "carb-slow", 2.2, 6.8, 0.5, 2.5, 34, "Immunstärkend"],
+["Kohlrabi", "🐢 Langsame KH", "carb-slow", 1.7, 6.2, 0.1, 3.6, 27, "Vitamin C, Ballaststoffe"],
+["Weisskohl / Rotkohl", "🐢 Langsame KH", "carb-slow", 1.3, 6.0, 0.1, 2.5, 25, "Fermentiert = Sauerkraut!"],
+["Chinakohl / Pak Choi", "🐢 Langsame KH", "carb-slow", 1.5, 2.2, 0.2, 1.0, 13, "Sehr kalorienarm"],
+["Kürbis (Butternut)", "🐢 Langsame KH", "carb-slow", 1.0, 12.0, 0.1, 2.0, 45, "Beta-Carotin, leicht süss"],
+["Artischocke", "🐢 Langsame KH", "carb-slow", 3.3, 11.0, 0.2, 5.4, 47, "Leber-freundlich, Inulin"],
+["Avocado", "🐢 Langsame KH", "carb-slow", 2.0, 9.0, 15.0, 7.0, 160, "Gesunde Fette! (Auch unter Fette)"],
+["Oliven (grün)", "🐢 Langsame KH", "carb-slow", 1.0, 4.0, 11.0, 2.5, 115, "Gesunde Fette, Antioxidantien"],
+["Sauerkraut", "🐢 Langsame KH", "carb-slow", 1.3, 4.3, 0.1, 2.9, 19, "Probiotisch, Vitamin C"],
+["Kimchi", "🐢 Langsame KH", "carb-slow", 1.1, 2.4, 0.5, 1.6, 15, "Probiotisch, koreanisch"],
+["Olivenöl (extra vergine)", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "⭐ Nr. 1 Öl, einfach unges. FS"],
+["Kokosöl", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "MCT-Fette, gesättigte FS"],
+["Leinöl", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "⭐ Beste Omega-3-Pflanzenquelle"],
+["Rapsöl", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "Gutes Omega-3/6-Verhältnis"],
+["Walnussöl", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "Omega-3, nicht erhitzen"],
+["Avocadoöl", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "Hoher Rauchpunkt, vielseitig"],
+["Sesamöl", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "Asiatische Küche, nicht überhitzen"],
+["Butter", "🥑 Fette & Öle", "fat", 0.9, 0.1, 81.0, 0, 717, "Gesättigte FS, Vitamin A"],
+["Ghee / Butterschmalz", "🥑 Fette & Öle", "fat", 0, 0, 100.0, 0, 884, "Laktosefrei, hoher Rauchpunkt"],
+["Avocado (Frucht)", "🥑 Fette & Öle", "fat", 2.0, 9.0, 15.0, 7.0, 160, "⭐ Kalium, Ballaststoffe, ges. Fette"],
+["Walnüsse", "🥑 Fette & Öle", "fat", 15.0, 14.0, 65.0, 7.0, 654, "Omega-3, Gehirnnahrung"],
+["Cashewnüsse", "🥑 Fette & Öle", "fat", 18.0, 30.0, 44.0, 3.3, 553, "Magnesium, etwas mehr KH"],
+["Macadamia", "🥑 Fette & Öle", "fat", 8.0, 14.0, 76.0, 9.0, 718, "Höchster Fettgehalt unter Nüssen"],
+["Pistazien", "🥑 Fette & Öle", "fat", 20.0, 28.0, 45.0, 10.0, 562, "Proteinreich für Nüsse"],
+["Haselnüsse", "🥑 Fette & Öle", "fat", 15.0, 17.0, 61.0, 10.0, 628, "Vitamin E"],
+["Paranüsse", "🥑 Fette & Öle", "fat", 14.0, 12.0, 66.0, 8.0, 656, "Selen! 2-3/Tag reichen"],
+["Leinsamen (geschrotet)", "🥑 Fette & Öle", "fat", 18.0, 29.0, 42.0, 27.0, 534, "Omega-3, Lignane, Ballaststoffe"],
+["Tahini / Sesammus", "🥑 Fette & Öle", "fat", 17.0, 21.0, 48.0, 9.0, 570, "Kalzium, Eisen"],
+["Erdnussbutter (natürlich)", "🥑 Fette & Öle", "fat", 25.0, 20.0, 50.0, 6.0, 588, "Protein + Fett, ohne Zuckerzusatz"],
+["Mandelbutter", "🥑 Fette & Öle", "fat", 21.0, 19.0, 56.0, 10.0, 614, "Vitamin E, Magnesium"],
+["Dunkle Schokolade (85%)", "🥑 Fette & Öle", "fat", 10.0, 22.0, 46.0, 11.0, 550, "Antioxidantien, Magnesium"],
+["Kokosflocken (ungesüsst)", "🥑 Fette & Öle", "fat", 7.0, 24.0, 65.0, 16.0, 660, "MCT-Fette, Ballaststoffe"],
+["Blaubeeren / Heidelbeeren", "🐢 Langsame KH", "carb-slow", 0.7, 14.0, 0.3, 2.4, 57, "Antioxidantien-Champion"],
+["Erdbeeren", "🐢 Langsame KH", "carb-slow", 0.7, 8.0, 0.3, 2.0, 32, "Vitamin C, wenig Zucker"],
+["Himbeeren", "🐢 Langsame KH", "carb-slow", 1.2, 12.0, 0.7, 6.5, 52, "⭐ Ballaststoff-Bombe unter Obst"],
+["Brombeeren", "🐢 Langsame KH", "carb-slow", 1.4, 10.0, 0.5, 5.3, 43, "Viele Ballaststoffe, wenig Zucker"],
+["Grapefruit", "🐢 Langsame KH", "carb-slow", 0.8, 11.0, 0.1, 1.6, 42, "Stoffwechsel-Boost"],
+["Zitrone (Saft)", "🐢 Langsame KH", "carb-slow", 0.4, 6.9, 0.2, 0.3, 22, "Vitamin C, ins Wasser"],
+["Kiwi", "🐢 Langsame KH", "carb-slow", 1.1, 15.0, 0.5, 3.0, 61, "Vitamin C, Verdauung"],
+["Orange", "🐢 Langsame KH", "carb-slow", 0.9, 12.0, 0.1, 2.4, 47, "Vitamin C, Ballaststoffe"],
+["Birne", "🐢 Langsame KH", "carb-slow", 0.4, 15.0, 0.1, 3.1, 57, "Magenfreundlich"],
+["Wassermelone", "🐢 Langsame KH", "carb-slow", 0.6, 8.0, 0.2, 0.4, 30, "Erfrischend, wenig kcal"],
+["Pfirsich", "🍑 Frucht", "carb-slow", 0.9, 10.0, 0.3, 1.5, 39, "Vitamin C, erfrischend"],
+["Nektarine", "🍑 Frucht", "carb-slow", 1.1, 11.0, 0.3, 1.7, 44, "Wie Pfirsich, etwas mehr Zucker"],
+["Aprikose / Marille", "🍑 Frucht", "carb-slow", 1.4, 11.0, 0.4, 2.0, 48, "Beta-Carotin, Kalium"],
+["Pflaume / Zwetschge", "🍑 Frucht", "carb-slow", 0.7, 11.0, 0.3, 1.4, 46, "Verdauungsfördernd"],
+["Kirschen (süss)", "🍑 Frucht", "carb-slow", 1.1, 12.0, 0.2, 2.1, 50, "Antioxidantien, Melatonin"],
+["Sauerkirschen", "🍑 Frucht", "carb-slow", 1.0, 10.0, 0.3, 1.6, 40, "Entzündungshemmend, Schlaffördernd"],
+["Mandarine / Clementine", "🍑 Frucht", "carb-slow", 0.8, 13.0, 0.3, 1.8, 53, "Vitamin C, praktischer Snack"],
+["Honigmelone / Cantaloupe", "🍑 Frucht", "carb-slow", 0.8, 8.0, 0.2, 0.9, 34, "Beta-Carotin, erfrischend"],
+["Galiamelone", "🍑 Frucht", "carb-slow", 0.6, 8.0, 0.1, 0.8, 30, "Kalorienarm, hoher Wasseranteil"],
+["Papaya", "🍑 Frucht", "carb-slow", 0.5, 11.0, 0.3, 1.7, 43, "Papain-Enzym, Verdauung"],
+["Passionsfrucht / Maracuja", "🍑 Frucht", "carb-slow", 2.2, 23.0, 0.7, 10.4, 97, "Ballaststoff-Bombe unter Früchten!"],
+["Granatapfel", "🍑 Frucht", "carb-slow", 1.7, 19.0, 1.2, 4.0, 83, "Starke Antioxidantien"],
+["Feige (frisch)", "🍑 Frucht", "carb-slow", 0.8, 19.0, 0.3, 2.9, 74, "Kalzium, Kalium, natürl. süss"],
+["Feige (getrocknet)", "⚡ Schnelle KH", "carb-fast", 3.3, 64.0, 0.9, 10.0, 249, "Konzentrierter Zucker, Ballaststoffe"],
+["Litschi / Lychee", "🍑 Frucht", "carb-slow", 0.8, 17.0, 0.4, 1.3, 66, "Vitamin C, exotisch süss"],
+["Johannisbeeren (rot)", "🍑 Frucht", "carb-slow", 1.4, 14.0, 0.2, 4.3, 56, "Vitamin C, sehr säuerlich"],
+["Johannisbeeren (schwarz)", "🍑 Frucht", "carb-slow", 1.4, 15.0, 0.4, 5.4, 63, "3x mehr Vitamin C als Orange!"],
+["Stachelbeeren", "🍑 Frucht", "carb-slow", 0.9, 10.0, 0.6, 4.3, 44, "Vitamin C, Ballaststoffe"],
+["Cranberries (frisch)", "🍑 Frucht", "carb-slow", 0.5, 12.0, 0.1, 4.6, 46, "Harnwegsgesundheit"],
+["Cranberries (getrocknet)", "⚡ Schnelle KH", "carb-fast", 0.1, 82.0, 1.4, 5.7, 308, "Achtung: meist stark gezuckert!"],
+["Kaki / Persimone / Sharonfrucht", "🍑 Frucht", "carb-slow", 0.6, 19.0, 0.2, 3.6, 70, "Süss, Beta-Carotin"],
+["Guave", "🍑 Frucht", "carb-slow", 2.6, 14.0, 1.0, 5.4, 68, "⭐ Vitamin-C-Champion aller Früchte!"],
+["Drachenfrucht / Pitaya", "🍑 Frucht", "carb-slow", 1.2, 13.0, 0.4, 3.0, 50, "Exotisch, mild süss"],
+["Sternfrucht / Karambole", "🍑 Frucht", "carb-slow", 1.0, 6.0, 0.3, 2.8, 31, "Sehr kalorienarm"],
+["Rhabarber", "🍑 Frucht", "carb-slow", 0.9, 4.5, 0.2, 1.8, 21, "Fast kein Zucker, Kalzium"],
+["Quitte", "🍑 Frucht", "carb-slow", 0.4, 15.0, 0.1, 1.9, 57, "Pektin, gut für Marmelade"],
+["Mirabelle", "🍑 Frucht", "carb-slow", 0.7, 14.0, 0.2, 1.7, 55, "Süsse kleine Pflaume"],
+["Holunderbeeren", "🍑 Frucht", "carb-slow", 0.7, 18.0, 0.5, 7.0, 73, "Immunstärkend (nur gekocht!)"],
+["Maulbeeren (frisch)", "🍑 Frucht", "carb-slow", 1.4, 10.0, 0.4, 1.7, 43, "Eisen, Vitamin C"],
+["Jackfruit (reif)", "🍑 Frucht", "carb-slow", 1.7, 23.0, 0.6, 1.5, 95, "Unreif als Fleischersatz beliebt"],
+["Kokosnuss (Fruchtfleisch, frisch)", "🥑 Fette & Öle", "fat", 3.3, 15.0, 33.0, 9.0, 354, "Hoher Fettgehalt! MCT-Fette"],
+["Kumquat", "🍑 Frucht", "carb-slow", 1.9, 16.0, 0.9, 6.5, 71, "Mit Schale essen, Ballaststoffe"],
+["Limette", "🍑 Frucht", "carb-slow", 0.7, 11.0, 0.2, 2.8, 30, "Vitamin C, passt zu Asiatisch"],
+["Physalis / Kapstachelbeere", "🍑 Frucht", "carb-slow", 1.9, 11.0, 0.7, 4.9, 53, "Vitamin A & C"],
+["Zwetschgen (getrocknet / Pflaumen)", "⚡ Schnelle KH", "carb-fast", 2.2, 63.0, 0.4, 7.0, 240, "Verdauungsfördernd, natürl. Zucker"],
+["Aprikosen (getrocknet)", "⚡ Schnelle KH", "carb-fast", 3.4, 63.0, 0.5, 7.3, 241, "Konzentriert: Eisen, Kalium"],
+];
+
+// ──────────── SAISON & STÜCKGEWICHT ────────────
+const EXTRA = {
+// GEMÜSE – Saison Schweiz, Stückgewicht essbar
+"Brokkoli":                     {s:"Jun–Okt",  p:"1 Kopf ≈ 350 g",  g:350},
+"Blumenkohl":                   {s:"Jun–Nov",  p:"1 Kopf ≈ 600 g",  g:600},
+"Spinat (frisch)":              {s:"Mär–Jun, Sep–Nov", p:"1 Portion ≈ 150 g", g:150},
+"Grünkohl / Federkohl":         {s:"Okt–Feb",  p:"1 Portion ≈ 150 g", g:150},
+"Mangold":                      {s:"Mai–Okt",  p:"1 Bund ≈ 350 g",  g:350},
+"Zucchetti / Zucchini":         {s:"Jun–Sep",  p:"1 Stück ≈ 200 g",  g:200},
+"Aubergine":                    {s:"Jul–Okt",  p:"1 Stück ≈ 300 g",  g:300},
+"Peperoni / Paprika (rot)":     {s:"Jul–Okt",  p:"1 Stück ≈ 150 g",  g:150},
+"Peperoni / Paprika (grün)":    {s:"Jul–Okt",  p:"1 Stück ≈ 150 g",  g:150},
+"Tomaten":                      {s:"Jun–Okt",  p:"1 Stück ≈ 120 g",  g:120},
+"Gurke":                        {s:"Mai–Sep",  p:"1 Stück ≈ 300 g",  g:300},
+"Kopfsalat / Eisbergsalat":     {s:"Apr–Okt",  p:"1 Kopf ≈ 300 g",  g:300},
+"Rucola":                       {s:"Apr–Okt",  p:"1 Bund ≈ 100 g",  g:100},
+"Feldsalat / Nüsslisalat":     {s:"Sep–Mär",  p:"1 Portion ≈ 80 g",  g:80},
+"Spargel (grün/weiss)":         {s:"Apr–Jun",  p:"1 Stange ≈ 20 g",  g:20},
+"Grüne Bohnen":                 {s:"Jun–Sep",  p:"1 Portion ≈ 150 g", g:150},
+"Rosenkohl":                    {s:"Sep–Feb",  p:"1 Röschen ≈ 15 g",  g:15},
+"Fenchel":                      {s:"Jul–Nov",  p:"1 Knolle ≈ 250 g",  g:250},
+"Sellerie (Stange)":            {s:"Jul–Nov",  p:"1 Stange ≈ 40 g",  g:40},
+"Karotten / Rüebli":            {s:"Jun–Mär ❄", p:"1 Stück ≈ 80 g",  g:80},
+"Randen / Rote Bete":           {s:"Jul–Mär ❄", p:"1 Stück ≈ 200 g",  g:200},
+"Zwiebeln":                     {s:"Jun–Mär ❄", p:"1 Stück ≈ 100 g",  g:100},
+"Knoblauch":                    {s:"Jul–Sep",  p:"1 Zehe ≈ 5 g",    g:5},
+"Pilze / Champignons":          {s:"Ganzjährig 🏠", p:"1 Stück ≈ 20 g", g:20},
+"Shiitake Pilze":               {s:"Ganzjährig 🏠", p:"1 Stück ≈ 15 g", g:15},
+"Kohlrabi":                     {s:"Mai–Nov",  p:"1 Stück ≈ 300 g",  g:300},
+"Weisskohl / Rotkohl":          {s:"Jun–Mär ❄", p:"1 Kopf ≈ 1500 g", g:1500},
+"Chinakohl / Pak Choi":         {s:"Jul–Nov",  p:"1 Kopf ≈ 400 g",  g:400},
+"Kürbis (Butternut)":           {s:"Aug–Jan",  p:"1 Stück ≈ 800 g",  g:800},
+"Artischocke":                  {s:"Import",   p:"1 Herz ≈ 100 g",  g:100},
+"Avocado":                      {s:"Import",   p:"1 Stück ohne Kern ≈ 150 g", g:150},
+"Oliven (grün)":                {s:"Import",   p:"1 Stück ≈ 4 g",   g:4},
+"Sauerkraut":                   {s:"Ganzjährig", p:"1 Portion ≈ 150 g", g:150},
+"Kimchi":                       {s:"Ganzjährig", p:"1 Portion ≈ 80 g", g:80},
+"Kartoffeln (roh)":             {s:"Jun–Mär ❄", p:"1 Stück ≈ 150 g",  g:150},
+"Süsskartoffeln":               {s:"Import",   p:"1 Stück ≈ 250 g",  g:250},
+
+// FRÜCHTE – Saison Schweiz, Stückgewicht essbar
+"Banane":                       {s:"Import",   p:"1 Stück ohne Schale ≈ 120 g", g:120},
+"Apfel":                        {s:"Aug–Jun ❄", p:"1 Stück ≈ 180 g",  g:180},
+"Weintrauben":                  {s:"Sep–Okt",  p:"1 Portion ≈ 125 g", g:125},
+"Mango":                        {s:"Import",   p:"1 Stück ohne Schale ≈ 200 g", g:200},
+"Ananas":                       {s:"Import",   p:"1 Stück geschält ≈ 600 g", g:600},
+"Datteln (getrocknet)":         {s:"Import",   p:"1 Stück ≈ 8 g",    g:8},
+"Rosinen":                      {s:"Import",   p:"1 EL ≈ 15 g",      g:15},
+"Orangensaft (frisch)":         {s:"Import",   p:"1 Glas ≈ 200 ml",  g:200},
+"Blaubeeren / Heidelbeeren":    {s:"Jun–Sep",  p:"1 Schale ≈ 125 g", g:125},
+"Erdbeeren":                    {s:"Mai–Aug",  p:"1 Stück ≈ 20 g",   g:20},
+"Himbeeren":                    {s:"Jun–Sep",  p:"1 Schale ≈ 125 g", g:125},
+"Brombeeren":                   {s:"Jul–Sep",  p:"1 Schale ≈ 125 g", g:125},
+"Grapefruit":                   {s:"Import",   p:"1 Stück ohne Schale ≈ 230 g", g:230},
+"Zitrone (Saft)":               {s:"Import",   p:"Saft 1 Zitrone ≈ 30 ml", g:30},
+"Kiwi":                         {s:"Import",   p:"1 Stück ohne Schale ≈ 75 g", g:75},
+"Orange":                       {s:"Import",   p:"1 Stück ohne Schale ≈ 170 g", g:170},
+"Birne":                        {s:"Aug–Feb ❄", p:"1 Stück ≈ 180 g",  g:180},
+"Wassermelone":                 {s:"Import",   p:"1 Scheibe ≈ 300 g", g:300},
+"Pfirsich":                     {s:"Jul–Sep",  p:"1 Stück ohne Stein ≈ 150 g", g:150},
+"Nektarine":                    {s:"Jul–Sep",  p:"1 Stück ≈ 140 g",  g:140},
+"Aprikose / Marille":           {s:"Jul–Aug",  p:"1 Stück ≈ 45 g",   g:45},
+"Pflaume / Zwetschge":          {s:"Jul–Okt",  p:"1 Stück ≈ 55 g",   g:55},
+"Kirschen (süss)":              {s:"Jun–Aug",  p:"1 Stück ≈ 8 g",    g:8},
+"Sauerkirschen":                {s:"Jun–Jul",  p:"1 Stück ≈ 7 g",    g:7},
+"Mandarine / Clementine":       {s:"Import",   p:"1 Stück ohne Schale ≈ 60 g", g:60},
+"Honigmelone / Cantaloupe":     {s:"Import",   p:"1 Scheibe ≈ 200 g", g:200},
+"Galiamelone":                  {s:"Import",   p:"1 Scheibe ≈ 200 g", g:200},
+"Papaya":                       {s:"Import",   p:"½ Stück ≈ 200 g",  g:200},
+"Passionsfrucht / Maracuja":    {s:"Import",   p:"1 Stück Fruchtfl. ≈ 18 g", g:18},
+"Granatapfel":                  {s:"Import",   p:"1 Stück Kerne ≈ 130 g", g:130},
+"Feige (frisch)":               {s:"Aug–Okt",  p:"1 Stück ≈ 50 g",   g:50},
+"Feige (getrocknet)":           {s:"Import",   p:"1 Stück ≈ 10 g",   g:10},
+"Litschi / Lychee":             {s:"Import",   p:"1 Stück geschält ≈ 15 g", g:15},
+"Johannisbeeren (rot)":         {s:"Jun–Aug",  p:"1 Schale ≈ 125 g", g:125},
+"Johannisbeeren (schwarz)":     {s:"Jun–Aug",  p:"1 Schale ≈ 125 g", g:125},
+"Stachelbeeren":                {s:"Jun–Aug",  p:"1 Stück ≈ 5 g",    g:5},
+"Cranberries (frisch)":         {s:"Import",   p:"1 Portion ≈ 50 g", g:50},
+"Cranberries (getrocknet)":     {s:"Import",   p:"1 EL ≈ 15 g",     g:15},
+"Kaki / Persimone / Sharonfrucht":{s:"Import", p:"1 Stück ≈ 170 g",  g:170},
+"Guave":                        {s:"Import",   p:"1 Stück ≈ 100 g",  g:100},
+"Drachenfrucht / Pitaya":       {s:"Import",   p:"1 Stück Fruchtfl. ≈ 200 g", g:200},
+"Sternfrucht / Karambole":      {s:"Import",   p:"1 Stück ≈ 100 g",  g:100},
+"Rhabarber":                    {s:"Apr–Jun",  p:"1 Stange ≈ 60 g",  g:60},
+"Quitte":                       {s:"Sep–Nov",  p:"1 Stück ≈ 200 g",  g:200},
+"Mirabelle":                    {s:"Aug–Sep",  p:"1 Stück ≈ 10 g",   g:10},
+"Holunderbeeren":               {s:"Aug–Sep",  p:"1 Dolde ≈ 30 g",   g:30},
+"Maulbeeren (frisch)":          {s:"Jul–Aug",  p:"1 Portion ≈ 100 g", g:100},
+"Jackfruit (reif)":             {s:"Import",   p:"1 Portion ≈ 150 g", g:150},
+"Kokosnuss (Fruchtfleisch, frisch)":{s:"Import", p:"1 Stück Fleisch ≈ 200 g", g:200},
+"Kumquat":                      {s:"Import",   p:"1 Stück ≈ 15 g",   g:15},
+"Limette":                      {s:"Import",   p:"Saft 1 Limette ≈ 25 ml", g:25},
+"Physalis / Kapstachelbeere":   {s:"Import",   p:"1 Stück ≈ 8 g",    g:8},
+"Zwetschgen (getrocknet / Pflaumen)":{s:"Import", p:"1 Stück ≈ 10 g", g:10},
+"Aprikosen (getrocknet)":       {s:"Import",   p:"1 Stück ≈ 8 g",    g:8},
+};
+
+let currentFilter = "all";
+let sortCol = -1, sortAsc = true;
+
+function setFilter(f) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.toggle('btn-success', b.dataset.filter === f);
+        b.classList.toggle('btn-outline', b.dataset.filter !== f);
+    });
+    filterAll();
+}
+
+function filterAll() {
+    const q = document.getElementById('globalSearch').value.toLowerCase().trim();
+    const grams = parseFloat(document.getElementById('calcGrams').value) || 100;
+    const factor = grams / 100;
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    let shown = 0, pCount = 0, cCount = 0, fCount = 0;
+
+    const filtered = DB.filter(r => {
+        if (currentFilter === 'carb-slow-fruit') { if (r[1] !== '🍑 Frucht') return false; }
+        else if (currentFilter !== 'all' && r[2] !== currentFilter) return false;
+        if (q && !r[0].toLowerCase().includes(q) && !r[1].toLowerCase().includes(q) && !r[8]?.toString().toLowerCase().includes(q)) return false;
+        return true;
+    });
+
+    if (sortCol >= 0) {
+        const colMap = [0, 1, 3, 4, 5, 6, 7];
+        const idx = colMap[sortCol];
+        filtered.sort((a, b) => {
+            let va = typeof a[idx] === 'string' ? a[idx].toLowerCase() : a[idx];
+            let vb = typeof b[idx] === 'string' ? b[idx].toLowerCase() : b[idx];
+            if (va < vb) return sortAsc ? -1 : 1;
+            if (va > vb) return sortAsc ? 1 : -1;
+            return 0;
+        });
+    }
+
+    filtered.forEach(r => {
+        const [name, cat, tag, p, c, f, fib, kcal, note] = r;
+        const pv = (p * factor).toFixed(1);
+        const cv = (c * factor).toFixed(1);
+        const fv = (f * factor).toFixed(1);
+        const fibv = (fib * factor).toFixed(1);
+        const kv = Math.round(kcal * factor);
+
+        let badge = 'protein-high';
+        if (tag.includes('carb-fast')) badge = 'carb-fast';
+        else if (tag.includes('carb-slow')) badge = 'carb-slow';
+        else if (tag === 'fat') badge = 'fat-good';
+
+        let displayName = name;
+        if (q) {
+            const regex = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            displayName = name.replace(regex, '<mark class="highlight">$1</mark>');
+        }
+
+        const pBar = p > 0 ? `<div class="w-full bg-gray-100 rounded-full h-1 mt-1"><div class="bg-emerald-500 h-1 rounded-full" style="width:${Math.min(p, 100)}%"></div></div>` : '';
+
+        // Season & piece weight lookup
+        const extra = EXTRA[name];
+        let seasonHtml = '';
+        let pieceHtml = '';
+        if (extra) {
+            const sLabel = extra.s;
+            const isLocal = sLabel !== 'Import' && !sLabel.startsWith('Ganzj');
+            const sBadge = sLabel === 'Import' ? 'bg-gray-100 text-gray-500' : sLabel.startsWith('Ganzj') ? 'bg-emerald-50 text-emerald-700' : 'bg-green-100 text-green-800';
+            seasonHtml = `<span class="text-xs px-1.5 py-0.5 rounded-full ${sBadge}">${sLabel}</span>`;
+            const pFact = extra.g / 100;
+            const pieceP = (p * pFact).toFixed(1);
+            const pieceC = (c * pFact).toFixed(1);
+            const pieceK = Math.round(kcal * pFact);
+            pieceHtml = `<span class="text-xs font-medium">${extra.p}</span><br><span class="text-[10px] text-gray-400">P ${pieceP} · KH ${pieceC} · ${pieceK} kcal</span>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-gray-100';
+        tr.innerHTML = `
+            <td class="font-medium">${displayName}${pBar}</td>
+            <td><span class="category-badge ${badge}">${cat}</span></td>
+            <td class="text-right font-bold text-green-700">${pv}</td>
+            <td class="text-right font-bold text-blue-700">${cv}</td>
+            <td class="text-right font-bold text-amber-700">${fv}</td>
+            <td class="text-right text-gray-500">${fibv}</td>
+            <td class="text-right font-semibold text-purple-700">${kv}</td>
+            <td class="hide-mobile text-center">${seasonHtml}</td>
+            <td class="hide-mobile">${pieceHtml}</td>
+            <td class="text-xs text-gray-400 hide-mobile max-w-[200px]">${note || ''}</td>
+        `;
+        tbody.appendChild(tr);
+        shown++;
+        if (tag.includes('protein')) pCount++;
+        if (tag.includes('carb')) cCount++;
+        if (tag === 'fat') fCount++;
+    });
+
+    document.getElementById('totalCount').textContent = shown;
+    document.getElementById('proteinCount').textContent = pCount;
+    document.getElementById('carbCount').textContent = cCount;
+    document.getElementById('fatCount').textContent = fCount;
+}
+
+function sortTable(col) {
+    if (sortCol === col) sortAsc = !sortAsc;
+    else { sortCol = col; sortAsc = true; }
+    filterAll();
+}
+
+let trackerRows = [];
+
+function addTrackerRow() {
+    const id = Date.now();
+    trackerRows.push(id);
+    const div = document.getElementById('tracker');
+    const row = document.createElement('div');
+    row.id = 'tr-' + id;
+    row.className = 'flex flex-wrap gap-2 items-center';
+    const sortedOptions = DB.map((r,i) => ({name: r[0], cat: r[1], idx: i})).sort((a,b) => a.name.localeCompare(b.name, 'de'));
+    row.innerHTML = `
+        <div class="flex-1 min-w-[220px] relative tracker-wrap">
+            <input type="text" class="input input-bordered input-sm w-full tracker-search" placeholder="🔍 Tippe zum Suchen…" autocomplete="off" onfocus="openTrackerDD(this)" oninput="filterTrackerDD(this)">
+            <input type="hidden" class="tracker-food-val">
+            <div class="tracker-dd absolute z-50 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto w-full mt-1 hidden">
+                ${sortedOptions.map(o => `<div class="tracker-option px-3 py-1.5 text-sm hover:bg-emerald-50 cursor-pointer" data-idx="${o.idx}" data-name="${o.name}" onclick="pickTrackerOption(this)">${o.name} <span class="text-xs text-gray-400">${o.cat}</span></div>`).join('')}
+            </div>
+        </div>
+        <input type="number" value="100" min="1" class="input input-bordered input-sm w-20 tracker-grams" oninput="updateTracker()" placeholder="g">
+        <span class="text-xs text-gray-400">g</span>
+        <button class="btn btn-xs btn-ghost text-error" onclick="removeTrackerRow(${id})">✕</button>
+    `;
+    div.appendChild(row);
+}
+
+function openTrackerDD(input) {
+    const dd = input.parentElement.querySelector('.tracker-dd');
+    dd.classList.remove('hidden');
+    filterTrackerDD(input);
+    // Close on outside click
+    setTimeout(() => document.addEventListener('click', function handler(e) {
+        if (!input.parentElement.contains(e.target)) { dd.classList.add('hidden'); document.removeEventListener('click', handler); }
+    }), 10);
+}
+
+function filterTrackerDD(input) {
+    const q = input.value.toLowerCase().trim();
+    const options = input.parentElement.querySelectorAll('.tracker-option');
+    options.forEach(opt => {
+        const name = opt.dataset.name.toLowerCase();
+        opt.style.display = (!q || name.includes(q)) ? '' : 'none';
+    });
+}
+
+function pickTrackerOption(opt) {
+    const wrap = opt.closest('.tracker-wrap');
+    const searchInput = wrap.querySelector('.tracker-search');
+    const hiddenInput = wrap.querySelector('.tracker-food-val');
+    const dd = wrap.querySelector('.tracker-dd');
+    searchInput.value = opt.dataset.name;
+    hiddenInput.value = opt.dataset.idx;
+    dd.classList.add('hidden');
+    updateTracker();
+}
+
+function removeTrackerRow(id) {
+    document.getElementById('tr-' + id)?.remove();
+    trackerRows = trackerRows.filter(r => r !== id);
+    updateTracker();
+}
+
+function clearTracker() {
+    document.getElementById('tracker').innerHTML = '';
+    trackerRows = [];
+    updateTracker();
+}
+
+function updateTracker() {
+    let tp = 0, tc = 0, tf = 0, tk = 0;
+    document.querySelectorAll('#tracker > div').forEach(row => {
+        const hiddenInput = row.querySelector('.tracker-food-val');
+        const grams = parseFloat(row.querySelector('.tracker-grams').value) || 0;
+        if (!hiddenInput || hiddenInput.value === '') return;
+        const r = DB[parseInt(hiddenInput.value)];
+        const factor = grams / 100;
+        tp += r[3] * factor;
+        tc += r[4] * factor;
+        tf += r[5] * factor;
+        tk += r[7] * factor;
+    });
+    document.getElementById('trackerP').textContent = tp.toFixed(1) + ' g';
+    document.getElementById('trackerC').textContent = tc.toFixed(1) + ' g';
+    document.getElementById('trackerF').textContent = tf.toFixed(1) + ' g';
+    document.getElementById('trackerK').textContent = Math.round(tk) + ' kcal';
+}
+
+window.addEventListener('scroll', () => {
+    document.getElementById('scrollTopBtn').style.display = window.scrollY > 400 ? 'flex' : 'none';
+});
+
+filterAll();
+addTrackerRow();
+
+// ──────────── MACRO GOAL PLANNER ────────────
+let numMeals = 3;
+
+function setMeals(n) {
+    numMeals = n;
+    document.querySelectorAll('.meal-btn').forEach(b => {
+        b.classList.toggle('btn-success', parseInt(b.dataset.meals) === n);
+        b.classList.toggle('btn-outline', parseInt(b.dataset.meals) !== n);
+    });
+    document.getElementById('mealsLabel').textContent = n === 1 ? '1 Mahlzeit' : n + ' Mahlzeiten';
+    if (document.getElementById('goalResults').innerHTML) generateGoalPlan();
+}
+
+function generateGoalPlan() {
+    const macro = document.getElementById('goalMacro').value;
+    const target = parseFloat(document.getElementById('goalGrams').value) || 0;
+    const mode = document.getElementById('goalMode').value;
+    const results = document.getElementById('goalResults');
+    if (target <= 0) { results.innerHTML = '<div class="alert alert-warning text-sm">Bitte ein Ziel > 0 eingeben.</div>'; return; }
+
+    const macroIdx = macro === 'protein' ? 3 : macro === 'carbs' ? 4 : 5;
+    const macroLabel = macro === 'protein' ? 'Protein' : macro === 'carbs' ? 'Kohlenhydrate' : 'Fett';
+    const macroColor = macro === 'protein' ? 'green' : macro === 'carbs' ? 'blue' : 'amber';
+    const macroEmoji = macro === 'protein' ? '🥩' : macro === 'carbs' ? '🌾' : '🥑';
+
+    // Filter relevant foods (must have at least some of the macro)
+    let candidates = DB.filter(r => r[macroIdx] >= 1);
+
+    // Apply mode filters
+    if (mode === 'animal') candidates = candidates.filter(r => r[2] === 'protein-animal' || r[1].includes('Fisch') || r[1].includes('Eier') || r[1].includes('Milch'));
+    if (mode === 'plant') candidates = candidates.filter(r => !['protein-animal'].includes(r[2]) && !r[1].includes('Fisch') && !r[1].includes('Eier') && !r[1].includes('Milch') && !r[1].includes('Tier') && !r[1].includes('Supplement'));
+
+    if (candidates.length === 0) { results.innerHTML = '<div class="alert alert-warning text-sm">Keine passenden Lebensmittel für diesen Filter gefunden.</div>'; return; }
+
+    // Score and sort candidates
+    candidates = candidates.map(r => {
+        const macroVal = r[macroIdx];
+        const kcal = r[7] || 1;
+        const efficiency = macroVal / kcal * 100; // macro per 100 kcal
+        return { food: r, macroVal, kcal, efficiency };
+    });
+
+    let selected = [];
+
+    if (mode === 'fewest') {
+        // Pick foods with highest macro density, use fewest items
+        candidates.sort((a, b) => b.macroVal - a.macroVal);
+        let remaining = target;
+        for (const c of candidates) {
+            if (remaining <= 0) break;
+            const needed = Math.round((remaining / c.macroVal) * 100);
+            const portion = Math.min(needed, 500); // cap at 500g
+            const actual = (portion / 100) * c.macroVal;
+            selected.push({ ...c, portion, actual });
+            remaining -= actual;
+        }
+    } else if (mode === 'variety') {
+        // Spread across many foods in small portions
+        candidates.sort((a, b) => b.efficiency - a.efficiency);
+        const top = candidates.slice(0, Math.min(candidates.length, 12));
+        const perItem = target / top.length;
+        top.forEach(c => {
+            const portion = Math.round((perItem / c.macroVal) * 100);
+            const actual = (portion / 100) * c.macroVal;
+            selected.push({ ...c, portion, actual });
+        });
+    } else if (mode === 'lowcal') {
+        // Pick most calorie-efficient sources
+        candidates.sort((a, b) => b.efficiency - a.efficiency);
+        let remaining = target;
+        for (const c of candidates.slice(0, 8)) {
+            if (remaining <= 0) break;
+            const needed = Math.round((remaining / c.macroVal) * 100);
+            const portion = Math.min(needed, 400);
+            const actual = (portion / 100) * c.macroVal;
+            selected.push({ ...c, portion, actual });
+            remaining -= actual;
+        }
+    } else {
+        // Balanced: mix of top sources, reasonable portions
+        candidates.sort((a, b) => b.efficiency - a.efficiency);
+        // Pick diverse categories
+        const catPicked = {};
+        const balanced = [];
+        for (const c of candidates) {
+            const cat = c.food[1];
+            if (!catPicked[cat]) { balanced.push(c); catPicked[cat] = true; }
+            if (balanced.length >= 6) break;
+        }
+        // If not enough diversity, add more top items
+        if (balanced.length < 4) {
+            for (const c of candidates) {
+                if (!balanced.includes(c)) balanced.push(c);
+                if (balanced.length >= 6) break;
+            }
+        }
+        let remaining = target;
+        const perItem = target / balanced.length;
+        for (const c of balanced) {
+            if (remaining <= 0) break;
+            const idealPortion = Math.round((perItem / c.macroVal) * 100);
+            const portion = Math.min(idealPortion, 400);
+            const actual = (portion / 100) * c.macroVal;
+            selected.push({ ...c, portion, actual });
+            remaining -= actual;
+        }
+        // If there's a remaining gap, increase last item
+        const totalSoFar = selected.reduce((s, x) => s + x.actual, 0);
+        if (totalSoFar < target && selected.length > 0) {
+            const last = selected[selected.length - 1];
+            const gap = target - totalSoFar;
+            const extra = Math.round((gap / last.macroVal) * 100);
+            last.portion += extra;
+            last.actual += (extra / 100) * last.macroVal;
+        }
+    }
+
+    // Round portions to nearest 5g for practicality
+    selected = selected.filter(s => s.portion >= 5).map(s => {
+        s.portion = Math.round(s.portion / 5) * 5;
+        if (s.portion < 5) s.portion = 5;
+        s.actual = (s.portion / 100) * s.macroVal;
+        s.totalKcal = Math.round((s.portion / 100) * s.kcal);
+        s.totalP = ((s.portion / 100) * s.food[3]).toFixed(1);
+        s.totalC = ((s.portion / 100) * s.food[4]).toFixed(1);
+        s.totalF = ((s.portion / 100) * s.food[5]).toFixed(1);
+        return s;
+    });
+
+    const grandTotal = selected.reduce((s, x) => s + x.actual, 0);
+    const grandKcal = selected.reduce((s, x) => s + x.totalKcal, 0);
+    const grandP = selected.reduce((s, x) => s + parseFloat(x.totalP), 0);
+    const grandC = selected.reduce((s, x) => s + parseFloat(x.totalC), 0);
+    const grandF = selected.reduce((s, x) => s + parseFloat(x.totalF), 0);
+
+    // Build HTML
+    let html = `<div class="alert bg-${macroColor}-50 border-${macroColor}-200 mb-4">
+        <div>
+            <span class="text-2xl">${macroEmoji}</span>
+            <div>
+                <div class="font-bold text-${macroColor}-800">Ziel: ${target} g ${macroLabel}</div>
+                <div class="text-sm">Erreicht: <strong>${grandTotal.toFixed(1)} g</strong> mit ${selected.length} Lebensmitteln · ${grandKcal} kcal gesamt</div>
+            </div>
+        </div>
+    </div>`;
+
+    // Meal distribution
+    if (numMeals > 1) {
+        html += `<div class="text-sm font-semibold text-emerald-700 mb-2">📋 Verteilt auf ${numMeals} Mahlzeiten:</div>`;
+        const itemsPerMeal = Math.ceil(selected.length / numMeals);
+        for (let m = 0; m < numMeals; m++) {
+            const mealItems = selected.slice(m * itemsPerMeal, (m + 1) * itemsPerMeal);
+            if (mealItems.length === 0) continue;
+            const mealMacro = mealItems.reduce((s, x) => s + x.actual, 0);
+            const mealKcal = mealItems.reduce((s, x) => s + x.totalKcal, 0);
+            const mealNames = ['🌅 Frühstück', '☀️ Mittagessen', '🌆 Abendessen', '🥜 Snack 1', '🥜 Snack 2'];
+            html += `<div class="card bg-base-100 shadow-sm border mb-3">
+                <div class="card-body p-3">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-bold text-sm">${mealNames[m] || 'Mahlzeit ' + (m+1)}</h3>
+                        <div class="flex gap-2">
+                            <span class="badge badge-sm bg-${macroColor}-100 text-${macroColor}-800">${mealMacro.toFixed(1)} g ${macroLabel}</span>
+                            <span class="badge badge-sm bg-purple-100 text-purple-800">${mealKcal} kcal</span>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="table table-xs w-full">
+                            <thead><tr class="text-xs text-gray-400"><th>Lebensmittel</th><th class="text-right">Menge</th><th class="text-right text-green-600">Prot.</th><th class="text-right text-blue-600">KH</th><th class="text-right text-amber-600">Fett</th><th class="text-right text-purple-600">kcal</th></tr></thead>
+                            <tbody>${mealItems.map(s => `<tr>
+                                <td class="font-medium">${s.food[0]}</td>
+                                <td class="text-right font-bold">${s.portion} g</td>
+                                <td class="text-right text-green-700">${s.totalP}</td>
+                                <td class="text-right text-blue-700">${s.totalC}</td>
+                                <td class="text-right text-amber-700">${s.totalF}</td>
+                                <td class="text-right text-purple-700">${s.totalKcal}</td>
+                            </tr>`).join('')}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>`;
+        }
+    } else {
+        html += `<div class="overflow-x-auto"><table class="table table-sm w-full">
+            <thead><tr class="bg-gray-100 text-xs uppercase"><th>Lebensmittel</th><th class="text-right">Menge</th><th class="text-right text-green-600">Protein</th><th class="text-right text-blue-600">KH</th><th class="text-right text-amber-600">Fett</th><th class="text-right text-purple-600">kcal</th></tr></thead>
+            <tbody>${selected.map(s => `<tr class="border-b">
+                <td class="font-medium">${s.food[0]}</td>
+                <td class="text-right font-bold text-emerald-700">${s.portion} g</td>
+                <td class="text-right text-green-700">${s.totalP}</td>
+                <td class="text-right text-blue-700">${s.totalC}</td>
+                <td class="text-right text-amber-700">${s.totalF}</td>
+                <td class="text-right text-purple-700">${s.totalKcal}</td>
+            </tr>`).join('')}
+            <tr class="font-bold bg-gray-50"><td>TOTAL</td><td></td>
+                <td class="text-right text-green-700">${grandP.toFixed(1)}</td>
+                <td class="text-right text-blue-700">${grandC.toFixed(1)}</td>
+                <td class="text-right text-amber-700">${grandF.toFixed(1)}</td>
+                <td class="text-right text-purple-700">${grandKcal}</td>
+            </tr></tbody></table></div>`;
+    }
+
+    // Summary bar
+    html += `<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
+        <div class="stat bg-green-50 rounded-lg p-2 text-center"><div class="text-xs text-gray-400">Protein</div><div class="font-bold text-green-700">${grandP.toFixed(1)} g</div></div>
+        <div class="stat bg-blue-50 rounded-lg p-2 text-center"><div class="text-xs text-gray-400">KH</div><div class="font-bold text-blue-700">${grandC.toFixed(1)} g</div></div>
+        <div class="stat bg-amber-50 rounded-lg p-2 text-center"><div class="text-xs text-gray-400">Fett</div><div class="font-bold text-amber-700">${grandF.toFixed(1)} g</div></div>
+        <div class="stat bg-purple-50 rounded-lg p-2 text-center"><div class="text-xs text-gray-400">Kalorien</div><div class="font-bold text-purple-700">${grandKcal} kcal</div></div>
+    </div>`;
+
+    // Tip
+    const diff = grandTotal - target;
+    if (Math.abs(diff) > 2) {
+        html += `<div class="text-xs text-gray-400 mt-2 italic">ℹ️ Differenz zum Ziel: ${diff > 0 ? '+' : ''}${diff.toFixed(1)} g (durch Rundung auf 5g-Portionen)</div>`;
+    }
+
+    results.innerHTML = html;
+}
+
+</script>
+</body>
+</html>
